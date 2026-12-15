@@ -185,9 +185,10 @@ impl<'a, 'input: 'a> Story<'a, 'input> {
 
     pub fn patch(&mut self, paragraph: Node<'a, 'input>, old: &str, new: &str) -> Result<()> {
         let text = self.visible_text(paragraph);
+        let first = text.find(old);
         let message = "expected one occurrence of old text in editable runs";
         ensure!(
-            !old.is_empty() && text.find(old).is_some() && text.find(old) == text.rfind(old),
+            !old.is_empty() && first.is_some() && first == text.rfind(old),
             "{message}"
         );
         let target = self

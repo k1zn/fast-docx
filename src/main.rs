@@ -228,7 +228,7 @@ fn patch(source: &Path, output: &Path, edits: Vec<Edit>) -> Result<()> {
             .with_context(|| format!("Unknown paragraph {}", edit.id))?;
         story
             .patch(*paragraph, &edit.old, &edit.new)
-            .with_context(|| format!("{}", edit.id))?;
+            .context(edit.id)?;
     }
     let changes = story
         .render(&text)

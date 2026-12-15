@@ -31,7 +31,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'tar packaging failed' }
     }
     $hex = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
-    "$hex  $([IO.Path]::GetFileName($archive))" | Set-Content -LiteralPath "$archive.sha256" -Encoding ascii
+    [IO.File]::WriteAllText("$archive.sha256", "$hex  $([IO.Path]::GetFileName($archive))`n", [Text.Encoding]::ASCII)
     Write-Output $archive
 } finally {
     if (Test-Path -LiteralPath $stage) {
