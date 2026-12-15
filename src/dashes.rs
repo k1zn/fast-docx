@@ -1,7 +1,7 @@
-use std::path::Path;
+use std::io::{Read, Seek};
 use std::sync::LazyLock;
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result};
 use regex::Regex;
 use roxmltree::Document;
 
@@ -23,8 +23,7 @@ static DASH_OR_MARKUP: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?s)<!--.*?-->|<\?.*?\?>|<!\[CDATA\[.*?\]\]>|—|&#(?:0*8212|x0*2014);").unwrap()
 });
 
-pub fn normalize(source: &Path, output: &Path) -> Result<()> {
-    let mut package = Package::open(source)?;
+pub fn normalize<R: Read + Seek>(package: &mut Package<R>, changes: &mut Changes) -> Result<()> {
     let main = package.main_part()?;
     let other_parts = package.parts_with_content_type_suffixes(&[
         ".wordprocessingml.header+xml",
@@ -34,23 +33,23 @@ pub fn normalize(source: &Path, output: &Path) -> Result<()> {
         ".wordprocessingml.comments+xml",
     ])?;
 
-    let mut changes = Changes::new();
-    for name in std::iter::once(main.clone()).chain(other_parts) {
-        let source = package.xml(&name)?;
-        let xml = Document::parse(&source).with_context(|| format!("parsing {name}"))?;
-        if name == main {
-            let root = xml.root_element();
-            ensure!(
-                root.has_tag_name((WORD, "document"))
-                    || root.has_tag_name((STRICT_WORD, "document")),
-                "Expected a DOCX with a WordprocessingML main document"
-            );
+    for name in std::iter::once(main).chain(other_parts) {
+        let original;
+        let source = if let Some(edited) = changes.get(&name) {
+            edited
+        } else {
+            original = package.xml(&name)?;
+            &original
+        };
+        if !source.contains('—') && !source.contains("&#") {
+            continue;
         }
-        if let Some(updated) = normalize_text(&source, &xml) {
+        let xml = Document::parse(source).with_context(|| format!("parsing {name}"))?;
+        if let Some(updated) = normalize_text(source, &xml) {
             changes.insert(name, updated);
         }
     }
-    package.save(output, changes)
+    Ok(())
 }
 
 fn normalize_text(source: &str, xml: &Document<'_>) -> Option<String> {

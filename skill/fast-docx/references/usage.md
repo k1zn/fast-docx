@@ -38,12 +38,6 @@ fast-docx patch report.docx revised.docx --json edits.json
 
 `inspect` returns up to 50 nonempty body paragraphs as JSON Lines. Search is case-insensitive. Use `--limit 0` for all matches. Copy the ID and exact old text from `inspect`. Each `old` must match once in its paragraph and may span plain text runs. Use another editing method for ranges crossing hyperlinks, fields or drawings.
 
-## Normalize dashes
-
-```text
-fast-docx normalize-dashes report.docx revised.docx
-```
-
-Replaces `—` (U+2014) with `–` (U+2013) in document text, tables, text boxes, headers, footers, footnotes, endnotes and comments.
+`create`, `fill` and `patch` replace `—` (U+2014) with `–` (U+2013) throughout the output, including tables, text boxes, headers, footers, footnotes, endnotes and comments. To keep em dashes, add `--no-normalize-dashes`. Match the original text exactly in patch JSON.
 
 Write commands require a new output path. `create` and `fill` set the current user and timestamps, revision `1`, edit time `0`, and `Microsoft® Word LTSC` version `16.0000` in the DOCX metadata. Editing commands preserve metadata.

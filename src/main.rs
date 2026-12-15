@@ -9,11 +9,11 @@ mod xml;
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
-use std::io::{self, Write};
+use std::io::{self, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, ensure};
-use clap::{Parser, Subcommand};
+use clap::{Args, Parser, Subcommand};
 use roxmltree::Document;
 use serde::{Deserialize, Serialize};
 use unicode_casefold::UnicodeCaseFold;
@@ -29,12 +29,31 @@ struct Cli {
     command: Command,
 }
 
+#[derive(Args)]
+struct Output {
+    #[arg(value_name = "OUTPUT")]
+    path: PathBuf,
+    /// Keep em dashes (—) in the output DOCX.
+    #[arg(long)]
+    no_normalize_dashes: bool,
+}
+
+impl Output {
+    fn save<R: Read + Seek>(&self, mut package: Package<R>, mut changes: Changes) -> Result<()> {
+        if !self.no_normalize_dashes {
+            dashes::normalize(&mut package, &mut changes)?;
+        }
+        package.save(&self.path, changes)
+    }
+}
+
 #[derive(Subcommand)]
 enum Command {
     /// Create a Word document from Markdown.
     Create {
         source: PathBuf,
-        output: PathBuf,
+        #[command(flatten)]
+        output: Output,
         /// Reuse a DOCX's styles and page settings.
         #[arg(long)]
         template: Option<PathBuf>,
@@ -57,19 +76,19 @@ enum Command {
     /// Fill named fields in the body and in headers or footers.
     Fill {
         source: PathBuf,
-        output: PathBuf,
+        #[command(flatten)]
+        output: Output,
         #[arg(long)]
         json: PathBuf,
     },
     /// Apply exact text replacements to paragraphs in an existing document.
     Patch {
         source: PathBuf,
-        output: PathBuf,
+        #[command(flatten)]
+        output: Output,
         #[arg(long)]
         json: PathBuf,
     },
-    /// Replace em dashes (—) with en dashes (–) throughout a DOCX.
-    NormalizeDashes { source: PathBuf, output: PathBuf },
 }
 
 #[derive(Serialize)]
@@ -146,7 +165,7 @@ fn inspect(source: &Path, contains: &str, limit: usize, mut out: impl Write) -> 
     Ok(())
 }
 
-fn fill(source: &Path, output: &Path, values: BTreeMap<String, String>) -> Result<()> {
+fn fill(source: &Path, output: &Output, values: BTreeMap<String, String>) -> Result<()> {
     ensure!(
         !values.is_empty(),
         "Values JSON must map template field names to single-line strings"
@@ -189,10 +208,10 @@ fn fill(source: &Path, output: &Path, values: BTreeMap<String, String>) -> Resul
         "Missing values: {missing:?}; fields absent from template: {extra:?}"
     );
     changes.extend(metadata::creation_changes(&mut package)?);
-    package.save(output, changes)
+    output.save(package, changes)
 }
 
-fn patch(source: &Path, output: &Path, edits: Vec<Edit>) -> Result<()> {
+fn patch(source: &Path, output: &Output, edits: Vec<Edit>) -> Result<()> {
     ensure!(
         !edits.is_empty(),
         "Patch JSON must contain a nonempty array of edits"
@@ -223,7 +242,7 @@ fn patch(source: &Path, output: &Path, edits: Vec<Edit>) -> Result<()> {
         .map(|updated| (name, updated))
         .into_iter()
         .collect();
-    package.save(output, changes)
+    output.save(package, changes)
 }
 
 fn run() -> Result<()> {
@@ -261,7 +280,6 @@ fn run() -> Result<()> {
             output,
             json,
         } => patch(&source, &output, read_json(&json)?),
-        Command::NormalizeDashes { source, output } => dashes::normalize(&source, &output),
     }
 }
 

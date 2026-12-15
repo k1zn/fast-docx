@@ -12,11 +12,11 @@ use rdocx::{
 use crate::metadata;
 use crate::package::{Package, open_shared};
 use crate::story::Story;
-use crate::{read_json, read_text};
+use crate::{Output, read_json, read_text};
 
 pub fn create(
     source: &Path,
-    output: &Path,
+    output: &Output,
     template_path: Option<&Path>,
     insert: bool,
     images: Option<&Path>,
@@ -73,7 +73,7 @@ pub fn create(
 
     let mut package = Package::from_bytes(document.to_bytes()?)?;
     let changes = metadata::creation_changes(&mut package)?;
-    package.save(output, changes)
+    output.save(package, changes)
 }
 
 fn load_template(path: &Path, insert: bool) -> Result<Document> {

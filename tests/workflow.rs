@@ -143,7 +143,7 @@ fn create_fill_inspect_patch() {
     let directory = tempdir().unwrap();
     let path = directory.path();
     template(&path.join("шаблон.docx"));
-    fs::write(path.join("report.md"), "\u{feff}# Вывод\n\nТекст для проверки.\n\n| Параметр | Значение |\n| --- | --- |\n| Сигнал | 21 |\n\n![Схема](figure.png)\n").unwrap();
+    fs::write(path.join("report.md"), "\u{feff}# Вывод — результаты\n\nТекст для проверки.\n\n| Параметр | Значение |\n| --- | --- |\n| Сигнал | 21 |\n\n![Схема](figure.png)\n").unwrap();
     let png: [u8; 68] = [
         137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 4,
         0, 0, 0, 181, 28, 12, 2, 0, 0, 0, 11, 73, 68, 65, 84, 120, 218, 99, 252, 255, 31, 0, 3, 3,
@@ -153,7 +153,7 @@ fn create_fill_inspect_patch() {
     fs::write(path.join("images.json"), br#"{"figure.png":"image.png"}"#).unwrap();
     fs::write(
         path.join("values.json"),
-        "\u{feff}{\"тема\":\"сигнал И & С\",\"вариант\":\"21\"}",
+        "\u{feff}{\"тема\":\"сигнал И & С — замер\",\"вариант\":\"21\"}",
     )
     .unwrap();
 
@@ -170,6 +170,7 @@ fn create_fill_inspect_patch() {
             "images.json",
         ],
     );
+    assert!(successful(path, &["inspect", "draft.docx"]).contains("Вывод – результаты"));
     successful(
         path,
         &["fill", "draft.docx", "filled.docx", "--json", "values.json"],
@@ -200,14 +201,14 @@ fn create_fill_inspect_patch() {
     assert!(parsed.descendants().any(|n| {
         n.has_tag_name((WORD, "t"))
             && n.text()
-                .is_some_and(|text| text.contains("Работа сигнал И & С"))
+                .is_some_and(|text| text.contains("Работа сигнал И & С – замер"))
             && n.parent()
                 .unwrap()
                 .descendants()
                 .any(|child| child.has_tag_name((WORD, "b")))
     }));
     assert!(part(&filled, "word/header1.xml").contains("Номер 21"));
-    assert!(part(&filled, "word/footer1.xml").contains("Тема сигнал И &amp; С"));
+    assert!(part(&filled, "word/footer1.xml").contains("Тема сигнал И &amp; С – замер"));
 
     let results = successful(
         path,
@@ -281,6 +282,7 @@ fn create_fill_inspect_patch() {
             "create",
             "report.md",
             "styled.docx",
+            "--no-normalize-dashes",
             "--template",
             "шаблон.docx",
             "--images",
@@ -289,11 +291,11 @@ fn create_fill_inspect_patch() {
     );
     let styled = successful(path, &["inspect", "styled.docx"]);
     assert!(!styled.contains("Титульный лист"));
-    assert!(styled.contains("Вывод"));
+    assert!(styled.contains("Вывод — результаты"));
 }
 
 #[test]
-fn normalize_dashes_preserves_formatting_and_other_package_parts() {
+fn patch_normalizes_dashes_after_edits_and_preserves_formatting() {
     let directory = tempdir().unwrap();
     let path = directory.path();
     let source = path.join("отчёт.docx");
@@ -308,6 +310,8 @@ fn normalize_dashes_preserves_formatting_and_other_package_parts() {
         r#"<w:p><w:r><w:t>Надпись — текст</w:t></w:r></w:p></w:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p>"#,
     );
     replace_part(&mut parts, "word/document.xml", "<w:sectPr>", body);
+    let original = part(&parts, "word/document.xml").replace("Титульный лист", "Титульный — лист");
+    parts.insert("word/document.xml".into(), original.as_bytes().to_vec());
     let mut expected = parts.clone();
     let updated_body = body
         .replace("Сигнал — шум —", "Сигнал – шум –")
@@ -316,7 +320,9 @@ fn normalize_dashes_preserves_formatting_and_other_package_parts() {
         .replace("<![CDATA[ —", "<![CDATA[ –")
         .replace("Таблица — текст", "Таблица – текст")
         .replace("Надпись — текст", "Надпись – текст");
-    let updated = part(&expected, "word/document.xml").replace(body, &updated_body);
+    let updated = original
+        .replace(body, &updated_body)
+        .replace("Титульный — лист", "Титульный – отчёт");
     expected.insert("word/document.xml".into(), updated.into_bytes());
 
     for (name, root) in [
@@ -356,26 +362,35 @@ fn normalize_dashes_preserves_formatting_and_other_package_parts() {
         parts["customXml/example.xml"].clone(),
     );
     write_archive(&source, &parts);
+    fs::write(
+        path.join("edits.json"),
+        json!([{"id": "p1", "old": "Титульный — лист", "new": "Титульный — отчёт"}]).to_string(),
+    )
+    .unwrap();
 
-    successful(path, &["normalize-dashes", "отчёт.docx", "копия.docx"]);
+    successful(
+        path,
+        &["patch", "отчёт.docx", "копия.docx", "--json", "edits.json"],
+    );
     assert_eq!(
         archive_parts(fs::read(path.join("копия.docx")).unwrap()),
         expected
     );
     assert_eq!(archive_parts(fs::read(&source).unwrap()), parts);
 
-    successful(path, &["normalize-dashes", "копия.docx", "повтор.docx"]);
-    assert_eq!(
-        archive_parts(fs::read(path.join("повтор.docx")).unwrap()),
-        expected
+    successful(
+        path,
+        &[
+            "patch",
+            "отчёт.docx",
+            "длинные.docx",
+            "--json",
+            "edits.json",
+            "--no-normalize-dashes",
+        ],
     );
-    assert!(
-        !cli(path, &["normalize-dashes", "отчёт.docx", "копия.docx"])
-            .status
-            .success()
-    );
-    assert_eq!(
-        archive_parts(fs::read(path.join("копия.docx")).unwrap()),
-        expected
-    );
+    let preserved = archive_parts(fs::read(path.join("длинные.docx")).unwrap());
+    let edited = original.replace("Титульный — лист", "Титульный — отчёт");
+    parts.insert("word/document.xml".into(), edited.into_bytes());
+    assert_eq!(preserved, parts);
 }
