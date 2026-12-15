@@ -1,0 +1,17 @@
+[package]
+name = "docx-library-bench"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.93"
+publish = false
+
+[dependencies]
+docx-rs = { version = "=0.4.22", default-features = false }
+office_oxide = { version = "=0.1.17", default-features = false }
+rdocx = { version = "=0.17.0", default-features = false }
+roxmltree = "0.21"
+rust-docx = { version = "=0.2.15", default-features = false }
+zip = { version = "9.0.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[profile.release]
+strip = "debuginfo"
