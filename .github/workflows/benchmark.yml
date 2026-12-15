@@ -1,0 +1,26 @@
+name: Benchmark DOCX libraries
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - run: rustup toolchain install 1.93.0 --profile minimal
+      - name: Measure verified DOCX creation and reading
+        shell: bash
+        run: |
+          set -euo pipefail
+          lscpu | grep -E '^Architecture:|^Model name:'
+          cargo run --locked --release --manifest-path benchmarks/Cargo.toml | tee benchmark-results.txt
+          {
+            printf '```text\n'
+            cat benchmark-results.txt
+            printf '```\n'
+          } >> "$GITHUB_STEP_SUMMARY"

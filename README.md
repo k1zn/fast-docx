@@ -1,10 +1,17 @@
 # fast-docx
 
-Локальная Rust-утилита и навык Codex для отчётов в DOCX. Титульные листы, поля, шрифты и нумерацию задаёт утверждённый шаблон. Содержание можно вставлять из Markdown или заполнять из JSON.
+Локальная Rust-утилита и навык для Codex и Claude Code. Титульные листы, поля, шрифты и нумерацию задаёт утверждённый шаблон DOCX. Содержание можно вставлять из Markdown или заполнять из JSON.
 
 ## Установка
 
-Выберите в [Releases](https://github.com/k1zn/fast-docx/releases) архив для вашей системы и архитектуры. Распакуйте папку `fast-docx` в `$CODEX_HOME/skills`, либо в `~/.codex/skills`, если переменная не задана. Команда доступна напрямую из `fast-docx/bin`. В Codex используйте `$fast-docx`.
+Выберите в [Releases](https://github.com/k1zn/fast-docx/releases) архив под систему и архитектуру терминала агента. Распакуйте папку `fast-docx` целиком в каталог навыков нужного клиента. Для обоих клиентов подходит один архив.
+
+| Клиент | Для проекта | Для пользователя | Вызов |
+| --- | --- | --- | --- |
+| Codex | `.agents/skills/` | `~/.agents/skills/` | `$fast-docx` |
+| Claude Code | `.claude/skills/` | `~/.claude/skills/` | `/fast-docx` |
+
+В Windows `~` означает домашнюю папку пользователя. После распаковки откройте новую сессию в нужном проекте. Навык запускает бинарник из `fast-docx/bin`. [Навыки Codex](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills) · [Навыки Claude Code](https://code.claude.com/docs/en/skills#where-skills-live)
 
 | Система | Архитектуры | Архив |
 | --- | --- | --- |
@@ -12,11 +19,18 @@
 | macOS | Intel, Apple Silicon | `.tar.gz` |
 | Linux | x64, ARM64 (сборка на Ubuntu 22.04) | `.tar.gz` |
 
-## Пример
+## Сценарии работы
+
+Новый раздел с полями титульника. Если шаблон уже содержит весь нужный текст, достаточно `fill`.
 
 ```text
 fast-docx create текст.md черновик.docx --template шаблон.docx --insert-body
 fast-docx fill черновик.docx отчёт.docx --json поля.json
+```
+
+Правка существующего отчёта. `inspect` выдаёт абзацы в JSON Lines, а `patch` принимает массив правок с ID абзаца и ожидаемым старым текстом.
+
+```text
 fast-docx inspect отчёт.docx --contains "Вывод"
 fast-docx patch отчёт.docx отчёт-правка.docx --json правки.json
 ```
@@ -36,4 +50,4 @@ cargo build --locked --release
 
 ## Замеры
 
-`cargo run --manifest-path benchmarks/Cargo.toml --release --locked` сравнивает Rust-библиотеки на синтетических отчётах с таблицами. Он проверяет текст и размеры таблиц в каждом DOCX перед замером. `benchmarks/cli.py` дополнительно сравнивает нативный бинарник с прежней Python-версией и включает запуск процесса.
+`cargo run --manifest-path benchmarks/Cargo.toml --release --locked` сравнивает Rust-библиотеки на синтетических отчётах с таблицами. Он проверяет текст и размеры таблиц в каждом DOCX перед замером. Те же замеры можно запустить через **Benchmark DOCX libraries** в GitHub Actions. `benchmarks/cli.py` дополнительно сравнивает нативный бинарник с прежней Python-версией и включает запуск процесса.
