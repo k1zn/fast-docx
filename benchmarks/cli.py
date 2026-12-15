@@ -1,6 +1,7 @@
 """Compare a release executable with the original Python CLI end to end."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 from statistics import median
@@ -32,6 +33,18 @@ def main():
     os.environ['PYTHONUTF8'] = '1'
     with TemporaryDirectory() as work:
         work = Path(work)
+        template_source = work / 'template.md'
+        template_source.write_text('Тема {{тема}}, вариант {{вариант}}.\n\n' * 80, encoding='utf-8')
+        template = work / 'template.docx'
+        subprocess.run([*native, 'create', str(template_source), str(template)], check=True)
+        fields = work / 'fields.json'
+        fields.write_text(json.dumps({'тема': 'Сигнал', 'вариант': '21'}, ensure_ascii=False), encoding='utf-8')
+        filled = work / 'filled.docx'
+        print('Template with 160 fields', flush=True)
+        for label, command in [('Rust', native), ('Python', original)]:
+            elapsed = command_time([*command, 'fill', str(template), str(filled), '--json', str(fields)], work, filled)
+            print(f'  {label:<6} fill {elapsed:8.1f} ms', flush=True)
+
         for paragraphs, rows in [(30, 25), (100, 600)]:
             prose = '\n\n'.join(f'Абзац {index}. Обработка сигнала датчика.' for index in range(paragraphs))
             table = '\n'.join(f'| {index} | Сигнал | {index * 3} | мВ | Измерено |' for index in range(rows))

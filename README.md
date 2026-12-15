@@ -51,3 +51,5 @@ cargo build --locked --release
 ## Замеры
 
 `cargo run --manifest-path benchmarks/Cargo.toml --release --locked` сравнивает Rust-библиотеки на синтетических отчётах с таблицами. Он проверяет текст и размеры таблиц в каждом DOCX перед замером. Те же замеры можно запустить через **Benchmark DOCX libraries** в GitHub Actions. `benchmarks/cli.py` дополнительно сравнивает нативный бинарник с прежней Python-версией и включает запуск процесса.
+
+[Результаты замеров](benchmarks/RESULTS.md).
