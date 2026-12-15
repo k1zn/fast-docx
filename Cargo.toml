@@ -1,6 +1,6 @@
 [package]
 name = "fast-docx"
-version = "0.2.1"
+version = "0.2.2"
 edition = "2024"
 rust-version = "1.93"
 description = "Create, inspect and fill DOCX reports from local Word templates"
