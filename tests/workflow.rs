@@ -128,7 +128,7 @@ fn check_metadata(parts: &BTreeMap<String, Vec<u8>>) {
     assert_eq!(value("revision"), "1");
     assert_eq!(value("created"), value("modified"));
     let time = chrono::DateTime::parse_from_rfc3339(value("created")).unwrap();
-    assert!((chrono::Utc::now() - time).num_seconds().abs() < 60);
+    assert!(chrono::Utc::now().timestamp().abs_diff(time.timestamp()) < 60);
     let app = part(parts, "docProps/app.xml");
     assert!(app.contains("Microsoft® Word LTSC"));
     assert!(app.contains("16.0000"));
