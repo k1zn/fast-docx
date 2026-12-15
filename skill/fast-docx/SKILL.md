@@ -9,7 +9,8 @@ Resolve the executable relative to this `SKILL.md`. Use `bin/fast-docx.exe` on W
 
 - Use `fill` to populate named fields in the body, tables, headers and footers of an approved DOCX template. For a new section with Markdown headings, tables, lists or figures, use `create --template … --insert-body` with a standalone `{{body}}` paragraph in the template.
 - Use `inspect --contains` to locate existing content. Put related changes in one patch JSON array, using the IDs and exact old text from `inspect` on that input. Verify the resulting copy.
+- Use `normalize-dashes SOURCE OUTPUT` to replace em dashes (`—`) with en dashes (`–`) throughout a DOCX when requested.
 - With `create --template` alone, the Markdown becomes the body of the new file and inherits the template's styles and page settings.
 - Follow the supplied GOST designation and department guidelines. When a designation is missing, describe the result as based on the provided template. For submission layouts, check sections, captions, fields and pagination after content changes.
 
-`create` and `fill` set author, dates and application properties in the DOCX package. `patch` preserves the input metadata.
+`create` and `fill` set author, dates and application properties in the DOCX package. `patch` and `normalize-dashes` preserve the input metadata.

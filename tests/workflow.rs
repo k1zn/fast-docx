@@ -101,10 +101,14 @@ fn template(path: &Path) {
             .into_bytes(),
         );
     }
+    write_archive(path, &parts);
+}
+
+fn write_archive(path: &Path, parts: &BTreeMap<String, Vec<u8>>) {
     let mut out = ZipWriter::new(fs::File::create(path).unwrap());
     for (name, bytes) in parts {
         out.start_file(name, SimpleFileOptions::default()).unwrap();
-        out.write_all(&bytes).unwrap();
+        out.write_all(bytes).unwrap();
     }
     out.finish().unwrap();
 }
@@ -286,4 +290,92 @@ fn create_fill_inspect_patch() {
     let styled = successful(path, &["inspect", "styled.docx"]);
     assert!(!styled.contains("Титульный лист"));
     assert!(styled.contains("Вывод"));
+}
+
+#[test]
+fn normalize_dashes_preserves_formatting_and_other_package_parts() {
+    let directory = tempdir().unwrap();
+    let path = directory.path();
+    let source = path.join("отчёт.docx");
+    template(&source);
+    let mut parts = archive_parts(fs::read(&source).unwrap());
+    let body = concat!(
+        r#"<w:p><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">Сигнал — шум — </w:t></w:r>"#,
+        r#"<w:hyperlink w:anchor="—"><w:r><w:t>а&#08212;б&#x002014;в – - -- −</w:t></w:r></w:hyperlink>"#,
+        r#"<w:r><w:t>—<!-- — -->&amp;#8212;<![CDATA[ — &#8212; ]]></w:t><w:instrText>—</w:instrText></w:r></w:p>"#,
+        r#"<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Таблица — текст</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#,
+        r#"<w:p><w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml"><v:textbox><w:txbxContent>"#,
+        r#"<w:p><w:r><w:t>Надпись — текст</w:t></w:r></w:p></w:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p>"#,
+    );
+    replace_part(&mut parts, "word/document.xml", "<w:sectPr>", body);
+    let mut expected = parts.clone();
+    let updated_body = body
+        .replace("Сигнал — шум —", "Сигнал – шум –")
+        .replace("а&#08212;б&#x002014;в", "а–б–в")
+        .replace("<w:t>—", "<w:t>–")
+        .replace("<![CDATA[ —", "<![CDATA[ –")
+        .replace("Таблица — текст", "Таблица – текст")
+        .replace("Надпись — текст", "Надпись – текст");
+    let updated = part(&expected, "word/document.xml").replace(body, &updated_body);
+    expected.insert("word/document.xml".into(), updated.into_bytes());
+
+    for (name, root) in [
+        ("header1", "hdr"),
+        ("footer1", "ftr"),
+        ("footnotes", "footnotes"),
+        ("endnotes", "endnotes"),
+        ("comments", "comments"),
+    ] {
+        let part = format!("word/{name}.xml");
+        if !parts.contains_key(&part) {
+            replace_part(
+                &mut parts,
+                "[Content_Types].xml",
+                "</Types>",
+                &format!(
+                    r#"<Override PartName="/{part}" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.{name}+xml"/>"#
+                ),
+            );
+        }
+        let xml = format!(
+            r#"<w:{root} xmlns:w="{WORD}"><w:p><w:r><w:t>{name} — текст</w:t></w:r></w:p></w:{root}>"#
+        );
+        parts.insert(part.clone(), xml.as_bytes().to_vec());
+        expected.insert(part, xml.replace('—', "–").into_bytes());
+    }
+    expected.insert(
+        "[Content_Types].xml".into(),
+        parts["[Content_Types].xml"].clone(),
+    );
+    parts.insert(
+        "customXml/example.xml".into(),
+        "<text>—</text>".as_bytes().to_vec(),
+    );
+    expected.insert(
+        "customXml/example.xml".into(),
+        parts["customXml/example.xml"].clone(),
+    );
+    write_archive(&source, &parts);
+
+    successful(path, &["normalize-dashes", "отчёт.docx", "копия.docx"]);
+    assert_eq!(
+        archive_parts(fs::read(path.join("копия.docx")).unwrap()),
+        expected
+    );
+    assert_eq!(archive_parts(fs::read(&source).unwrap()), parts);
+
+    successful(path, &["normalize-dashes", "копия.docx", "повтор.docx"]);
+    assert_eq!(
+        archive_parts(fs::read(path.join("повтор.docx")).unwrap()),
+        expected
+    );
+    assert!(
+        !cli(path, &["normalize-dashes", "отчёт.docx", "копия.docx"])
+            .status
+            .success()
+    );
+    assert_eq!(
+        archive_parts(fs::read(path.join("копия.docx")).unwrap()),
+        expected
+    );
 }

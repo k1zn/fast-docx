@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod dashes;
 mod generate;
 mod metadata;
 mod package;
@@ -19,7 +20,7 @@ use unicode_casefold::UnicodeCaseFold;
 
 use package::{Changes, Package};
 use story::Story;
-use xml::{tag, word};
+use xml::word;
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -67,6 +68,8 @@ enum Command {
         #[arg(long)]
         json: PathBuf,
     },
+    /// Replace em dashes (—) with en dashes (–) throughout a DOCX.
+    NormalizeDashes { source: PathBuf, output: PathBuf },
 }
 
 #[derive(Serialize)]
@@ -154,22 +157,7 @@ fn fill(source: &Path, output: &Path, values: BTreeMap<String, String>) -> Resul
     let mut package = Package::open(source)?;
     let main = package.main_part()?;
     let mut parts = vec![main.clone()];
-    let content_types = package.xml(package::CONTENT_TYPES)?;
-    let content_types = Document::parse(&content_types)?;
-    for entry in content_types
-        .root_element()
-        .children()
-        .filter(|n| tag(*n, package::CT, "Override"))
-    {
-        if entry
-            .attribute("ContentType")
-            .is_some_and(|kind| kind.ends_with(".header+xml") || kind.ends_with(".footer+xml"))
-        {
-            parts.push(package::part_name(
-                entry.attribute("PartName").context("missing PartName")?,
-            )?);
-        }
-    }
+    parts.extend(package.parts_with_content_type_suffixes(&[".header+xml", ".footer+xml"])?);
 
     let mut changes = Changes::new();
     let mut found = HashMap::new();
@@ -273,6 +261,7 @@ fn run() -> Result<()> {
             output,
             json,
         } => patch(&source, &output, read_json(&json)?),
+        Command::NormalizeDashes { source, output } => dashes::normalize(&source, &output),
     }
 }
 

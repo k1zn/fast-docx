@@ -64,6 +64,13 @@ fn qualified_name(opening: &str) -> &str {
         .unwrap()
 }
 
+pub fn element_content_range(source: &str, node: Node<'_, '_>) -> Option<Range<usize>> {
+    let range = node.range();
+    let raw = &source[range.clone()];
+    let close = raw.rfind("</")?;
+    Some(range.start + opening_end(raw) + 1..range.start + close)
+}
+
 pub fn append_children(source: &str, node: Node<'_, '_>, children: &str) -> Splice {
     let range = node.range();
     let raw = &source[range.clone()];

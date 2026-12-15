@@ -104,6 +104,21 @@ impl<R: Read + Seek> Package<R> {
         part_name(relation.attribute("Target").context("missing Target")?)
     }
 
+    pub fn parts_with_content_type_suffixes(&mut self, suffixes: &[&str]) -> Result<Vec<String>> {
+        let source = self.xml(CONTENT_TYPES)?;
+        let xml = Document::parse(&source)?;
+        xml.root_element()
+            .children()
+            .filter(|node| {
+                tag(*node, CT, "Override")
+                    && node
+                        .attribute("ContentType")
+                        .is_some_and(|kind| suffixes.iter().any(|suffix| kind.ends_with(suffix)))
+            })
+            .map(|node| part_name(node.attribute("PartName").context("missing PartName")?))
+            .collect()
+    }
+
     pub fn save(mut self, output: &Path, mut changes: Changes) -> Result<()> {
         ensure!(
             output
