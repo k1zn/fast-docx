@@ -72,7 +72,7 @@ impl<R: Read + Seek> Package<R> {
     }
 
     pub fn has_part(&self, name: &str) -> bool {
-        self.zip.file_names().any(|entry| entry == name)
+        self.zip.index_for_name(name).is_some()
     }
 
     pub fn xml(&mut self, name: &str) -> Result<String> {
@@ -116,13 +116,12 @@ impl<R: Read + Seek> Package<R> {
             "Output already exists: {}",
             output.display()
         );
-        if self
-            .zip
-            .file_names()
-            .any(|name| name.to_ascii_lowercase().starts_with("_xmlsignatures/"))
-            || self
-                .xml(RELATIONSHIPS)?
-                .contains("/digital-signature/origin")
+        if self.zip.file_names_raw().any(|name| {
+            name.get(..15)
+                .is_some_and(|head| head.eq_ignore_ascii_case(b"_xmlsignatures/"))
+        }) || self
+            .xml(RELATIONSHIPS)?
+            .contains("/digital-signature/origin")
         {
             bail!("Editing a digitally signed DOCX invalidates its signature");
         }
@@ -139,8 +138,12 @@ impl<R: Read + Seek> Package<R> {
             .compression_level(Some(3));
         for index in 0..self.zip.len() {
             let entry = self.zip.by_index_raw(index)?;
-            if let Some(text) = changes.remove(entry.name()) {
-                writer.start_file(entry.name(), options)?;
+            if let Some((name, text)) = entry
+                .name()
+                .ok()
+                .and_then(|name| changes.remove(name.as_ref()).map(|text| (name, text)))
+            {
+                writer.start_file(name, options)?;
                 writer.write_all(text.as_bytes())?;
             } else {
                 writer.raw_copy_file(entry)?;
