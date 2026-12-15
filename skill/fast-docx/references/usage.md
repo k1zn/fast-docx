@@ -1,41 +1,41 @@
-# Команды fast-docx
+# fast-docx commands
 
-В примерах `fast-docx` — путь к `bin/fast-docx.exe` на Windows или `bin/fast-docx` на macOS и Linux. В PowerShell путь можно передать как переменную, например `& $docx inspect отчёт.docx`.
+Use the bundled executable in place of `fast-docx`. In PowerShell, invoke a path variable with `& $docx`. Use UTF-8 for Markdown and JSON. Keep document content, field names and filenames in the requested language.
 
-## Заполнить готовый Word-шаблон
+## Fill a template
 
-Поместите `{{тема}}`, `{{студент}}`, `{{вариант}}` в обычный текст шаблона. Укажите все поля в JSON в UTF-8. Одинаковое поле можно повторять в основном тексте, таблицах и колонтитулах. Значение занимает одну строку и наследует оформление первого фрагмента маркера.
-
-```json
-{"тема": "Обработка сигнала датчика", "студент": "И. И. Иванов", "вариант": "21"}
-```
-
-```text
-fast-docx fill шаблон.docx отчёт.docx --json поля.json
-```
-
-## Вставить новый раздел из Markdown
-
-Добавьте в нужное место шаблона абзац с единственным текстом `{{body}}`. Соседние абзацы, титульник и приложения можно подготовить в шаблоне заранее. Заголовки, основной текст и таблицы оформляйте через именованные стили шаблона. Если нужны только стили и параметры страницы, опустите `--insert-body`.
-
-```text
-fast-docx create текст.md черновик.docx --template шаблон.docx --insert-body
-fast-docx fill черновик.docx отчёт.docx --json поля.json
-```
-
-Для `![Схема](figure.png)` передайте `--images рисунки.json` с содержимым `{"figure.png": "скриншоты/figure.png"}`. Пути считаются относительно JSON. Для отступов, подписей, оглавления и нумерации следуйте методичке и проверьте свёрстанный результат. Word пересчитывает поля при обновлении.
-
-## Найти и исправить фрагмент существующего DOCX
-
-```text
-fast-docx inspect отчёт.docx --contains "Исходные данные"
-fast-docx patch отчёт.docx отчёт-правка.docx --json правки.json
-```
+Use placeholders such as `{{topic}}` in the body, tables, headers or footers. Supply every field as a single-line string. Each occurrence inherits the formatting of its first run.
 
 ```json
-[{"id": "p17", "old": "Исходные данные", "new": "Исходные параметры"}]
+{"topic":"Sensor signal processing","variant":"21"}
 ```
 
-`inspect` выдаёт до 50 непустых абзацев основного текста в JSON Lines. `--limit 0` выдаёт все совпадения. `patch` требует одного совпадения в указанном абзаце и поддерживает обычный текст, разделённый Word на несколько фрагментов. Гиперссылки, поля и границы рисунков требуют другого способа редактирования. Команды записи создают новый файл по указанному пути.
+```text
+fast-docx fill template.docx report.docx --json fields.json
+```
 
-`create` и `fill` записывают системное имя, текущие даты, ревизию `1`, время редактирования `0`, название приложения `Microsoft® Word LTSC` и версию `16.0000` непосредственно в XML пакета DOCX.
+## Insert Markdown
+
+Place `{{body}}` in a paragraph by itself where the new section belongs. Use the template's named styles for headings, body text and tables. With `--template` alone, Markdown supplies the whole body and inherits the template's styles and page settings.
+
+```text
+fast-docx create text.md draft.docx --template template.docx --insert-body
+fast-docx fill draft.docx report.docx --json fields.json
+```
+
+For `![Diagram](figure.png)`, pass `--images images.json` containing `{"figure.png":"images/figure.png"}`. Image paths are relative to the JSON file. Check captions, numbering, pagination and fields against the supplied formatting rules. Word fields may need refreshing after edits.
+
+## Find and patch text
+
+```text
+fast-docx inspect report.docx --contains "Input data"
+fast-docx patch report.docx revised.docx --json edits.json
+```
+
+```json
+[{"id":"p17","old":"Input data","new":"Input parameters"}]
+```
+
+`inspect` returns up to 50 nonempty body paragraphs as JSON Lines. Search is case-insensitive. Use `--limit 0` for all matches. Copy the ID and exact old text from `inspect`. Each `old` must match once in its paragraph and may span plain text runs. Use another editing method for ranges crossing hyperlinks, fields or drawings.
+
+Write commands require a new output path. `create` and `fill` set the current user and timestamps, revision `1`, edit time `0`, and `Microsoft® Word LTSC` version `16.0000` in the DOCX metadata. `patch` preserves metadata.
