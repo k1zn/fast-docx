@@ -121,7 +121,7 @@ fn docx_rs_table(report: &Report) -> Vec<u8> {
 }
 
 fn rdocx_markdown(markdown: &str) -> Vec<u8> {
-    let result = rdocx::Document::from_markdown(markdown).unwrap();
+    let mut result = rdocx::Document::from_markdown(markdown).unwrap();
     assert!(result.diagnostics.is_empty());
     result.document.to_bytes().unwrap()
 }
